@@ -1,0 +1,358 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Histórias com IA</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  font-family: Arial, sans-serif;
+  color: white;
+  background: linear-gradient(135deg, #17152b, #30204e);
+}
+
+header {
+  text-align: center;
+  padding: 25px 10px;
+}
+
+header h1 {
+  color: #ff8abb;
+  font-size: 32px;
+}
+
+header p {
+  color: #d5cce9;
+}
+
+.container {
+  max-width: 750px;
+  margin: auto;
+  padding: 22px;
+  background: #1d1a35;
+  border-radius: 20px;
+}
+
+label {
+  display: block;
+  margin-top: 15px;
+  margin-bottom: 7px;
+  font-weight: bold;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #514875;
+  border-radius: 10px;
+  background: #111027;
+  color: white;
+  font-size: 16px;
+}
+
+textarea {
+  min-height: 110px;
+}
+
+button {
+  width: 100%;
+  padding: 15px;
+  margin-top: 15px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #ff8abb, #b7a8ff);
+  color: #211832;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .6;
+}
+
+.secondary {
+  background: #393253;
+  color: white;
+  border: 1px solid #514875;
+}
+
+#status {
+  text-align: center;
+  color: #ffb9d6;
+  margin: 15px 0;
+}
+
+#result {
+  display: none;
+  margin-top: 20px;
+}
+
+#storyText {
+  white-space: pre-wrap;
+  line-height: 1.8;
+  font-size: 17px;
+}
+
+#art {
+  width: 100%;
+  border-radius: 15px;
+  display: none;
+  margin: 15px 0;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+audio {
+  width: 100%;
+  margin-top: 15px;
+}
+
+footer {
+  text-align: center;
+  color: #c2b9d8;
+  margin: 25px 0;
+  font-size: 13px;
+}
+
+@media(max-width:500px) {
+  .actions {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div style="font-size:45px">✨📖</div>
+  <h1>Histórias com IA</h1>
+  <p>Imagine, crie e ouça suas próprias histórias!</p>
+</header>
+
+<div class="container">
+
+  <label>Qual história você quer criar?</label>
+  <textarea id="idea" placeholder="Escreva sua ideia aqui..."></textarea>
+
+  <label>Gênero da história</label>
+  <select id="genre">
+    <option>Fantasia</option>
+    <option>Aventura</option>
+    <option>Infantil</option>
+    <option>Romance</option>
+    <option>Mistério</option>
+    <option>Terror leve</option>
+    <option>Ficção científica</option>
+    <option>Comédia</option>
+    <option>Drama</option>
+    <option>Outro</option>
+  </select>
+
+  <label>Tamanho da história</label>
+  <select id="length">
+    <option value="curta">Curta</option>
+    <option value="media" selected>Média</option>
+    <option value="longa">Longa</option>
+  </select>
+
+  <label>Personagens</label>
+  <input id="characters" placeholder="Ex.: João, Maria e um dragão">
+
+  <label>Para quem é a história?</label>
+  <select id="audience">
+    <option>Crianças</option>
+    <option>Adolescentes</option>
+    <option>Adultos</option>
+    <option>Todas as idades</option>
+  </select>
+
+  <button id="create" onclick="createStory()">
+    ✨ Criar minha história
+  </button>
+
+  <div id="status"></div>
+
+  <div id="result">
+    <h2 id="storyTitle"></h2>
+
+    <img id="art" alt="Ilustração da história">
+
+    <div class="actions">
+      <button class="secondary" onclick="createImage()">🎨 Criar imagem</button>
+      <button class="secondary" onclick="createAudio()">🔊 Narrar história</button>
+      <button class="secondary" onclick="copyStory()">📋 Copiar</button>
+      <button class="secondary" onclick="downloadStory()">⬇️ Baixar história</button>
+    </div>
+
+    <div id="storyText"></div>
+
+    <audio id="player" controls style="display:none"></audio>
+  </div>
+
+</div>
+
+<footer>
+  Histórias originais criadas com inteligência artificial.
+</footer>
+
+<script>
+
+// COLOQUE A URL DO SEU SERVIDOR RENDER AQUI
+const API_URL = "COLOQUE_A_URL_DO_RENDER_AQUI";
+
+let currentStory = "";
+let currentTitle = "";
+
+async function sendRequest(path, data) {
+  if (API_URL.includes("COLOQUE_A_URL")) {
+    throw new Error("Configure primeiro a URL do servidor Render.");
+  }
+
+  const response = await fetch(API_URL.replace(/\/$/, "") + path, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(data)
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.error || "Ocorreu um erro.");
+  }
+
+  return result;
+}
+
+async function createStory() {
+  const idea = document.getElementById("idea").value.trim();
+
+  if (!idea) {
+    alert("Escreva uma ideia para sua história!");
+    return;
+  }
+
+  const button = document.getElementById("create");
+  const status = document.getElementById("status");
+
+  button.disabled = true;
+  status.innerText = "✨ Criando sua história...";
+
+  try {
+    const data = await sendRequest("/api/story", {
+      idea,
+      genre: document.getElementById("genre").value,
+      length: document.getElementById("length").value,
+      characters: document.getElementById("characters").value,
+      audience: document.getElementById("audience").value
+    });
+
+    currentStory = data.story;
+    currentTitle = data.title || "Minha história";
+
+    document.getElementById("storyTitle").innerText = currentTitle;
+    document.getElementById("storyText").innerText = currentStory;
+    document.getElementById("result").style.display = "block";
+    document.getElementById("art").style.display = "none";
+    document.getElementById("player").style.display = "none";
+
+    status.innerText = "História criada com sucesso!";
+
+    document.getElementById("result").scrollIntoView({
+      behavior: "smooth"
+    });
+
+  } catch (error) {
+    status.innerText = error.message;
+  }
+
+  button.disabled = false;
+}
+
+async function createImage() {
+  if (!currentStory) return;
+
+  const status = document.getElementById("status");
+  status.innerText = "🎨 Criando ilustração...";
+
+  try {
+    const data = await sendRequest("/api/image", {
+      title: currentTitle,
+      story: currentStory
+    });
+
+    const image = document.getElementById("art");
+    image.src = "data:image/png;base64," + data.image;
+    image.style.display = "block";
+
+    status.innerText = "Ilustração pronta!";
+  } catch (error) {
+    status.innerText = error.message;
+  }
+}
+
+async function createAudio() {
+  if (!currentStory) return;
+
+  const status = document.getElementById("status");
+  status.innerText = "🔊 Preparando narração...";
+
+  try {
+    const data = await sendRequest("/api/speech", {
+      text: currentStory
+    });
+
+    const player = document.getElementById("player");
+    player.src = "data:audio/mpeg;base64," + data.audio;
+    player.style.display = "block";
+    await player.play();
+
+    status.innerText = "Narração pronta!";
+  } catch (error) {
+    status.innerText = error.message;
+  }
+}
+
+async function copyStory() {
+  try {
+    await navigator.clipboard.writeText(
+      currentTitle + "\n\n" + currentStory
+    );
+    document.getElementById("status").innerText = "Texto copiado!";
+  } catch {
+    document.getElementById("status").innerText = "Não foi possível copiar.";
+  }
+}
+
+function downloadStory() {
+  const blob = new Blob(
+    [currentTitle + "\n\n" + currentStory],
+    { type: "text/plain;charset=utf-8" }
+  );
+
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "minha-historia.txt";
+  link.click();
+
+  URL.revokeObjectURL(link.href);
+}
+
+</script>
+</body>
+</html>
